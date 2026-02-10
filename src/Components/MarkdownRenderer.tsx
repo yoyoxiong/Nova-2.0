@@ -5,23 +5,47 @@ import hljs from "highlight.js";
 import "highlight.js/styles/atom-one-dark.css";
 import { useState } from "react";
 import copy from "copy-to-clipboard";
+import { ReactElement, ReactNode } from "react";
 
 interface MarkdownRendererProps {
   content: string;
 }
+interface CodeProps {
+  inline?: boolean;
+  className?: string;
+  children?: React.ReactNode;
+}
 
-// 优化：增加异常捕获 + 空值兜底的文本提取逻辑
-const getChildrenText = (children: any): string => {
+/**
+ * 递归提取 ReactNode 中的纯文本内容
+ * @param children 任意 ReactNode 类型的内容
+ * @returns 提取后的纯文本字符串
+ */
+const getChildrenText = (children: ReactNode): string => {
   try {
-    if (typeof children === "string") {
-      return children;
+    // 1. 处理字符串/数字类型（最基础场景）
+    if (typeof children === "string" || typeof children === "number") {
+      return String(children);
     }
+
+    // 2. 处理 null/undefined/布尔值（无文本内容）
+    if (children == null || typeof children === "boolean") {
+      return "";
+    }
+
+    // 3. 处理数组类型（递归遍历子项）
     if (Array.isArray(children)) {
       return children.map(getChildrenText).filter(Boolean).join("");
     }
-    if (children && children.props && children.props.children) {
-      return getChildrenText(children.props.children);
+
+    // 4. 处理 ReactElement 类型（精准类型守卫）
+    if (React.isValidElement(children)) {
+      // 断言为 ReactElement 并指定 props 类型（避免 props 类型不确定）
+      const element = children as ReactElement<{ children?: ReactNode }>;
+      return getChildrenText(element.props?.children);
     }
+
+    // 5. 其他类型（如 Symbol、对象等）返回空字符串
     return "";
   } catch (error) {
     console.warn("解析children文本失败:", error);
@@ -46,7 +70,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) => {
     inline = false, // 加默认值
     className = "", // 加默认值
     children = [], // 加默认值
-  }: any) => {
+  }: CodeProps) => {
     try {
       const match = /language-(\w+)/.exec(className);
       const codeContent = getChildrenText(children);
@@ -121,7 +145,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) => {
     : "";
 
   return (
-    <div className="markdown-content text-sm leading-relaxed relative group">
+    <div className="markdown-content text-sm leading-relaxed relative group pr-20">
       {/* 新增：整条消息的复制按钮 */}
       <button
         onClick={handleCopyAll}

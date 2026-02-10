@@ -1,5 +1,5 @@
 // src/utils/storage.ts
-import { Chat, MessageHistory } from "../types";
+import { Chat, MessageHistory } from "../config/index";
 
 const STORAGE_KEY = "ai_chat_data";
 

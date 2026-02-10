@@ -8,6 +8,10 @@ import { sendChatRequest } from "./api/chat";
 import { generateChatTitle } from "./api/chat";
 import { useRef } from "react";
 import MarkdownRenderer from "./Components/MarkdownRenderer";
+// 防抖处理：延迟 500ms 再保存，避免高频写入
+import { debounce } from "lodash";
+import { useCallback } from "react";
+
 function App() {
   const [Chats, setChats] = useState<Chat[]>(() => {
     const savedData = loadFromStorage();
@@ -77,14 +81,25 @@ function App() {
     };
   }, [editingTitleId, editingTitleValue]); // 依赖编辑状态和输入值
 
+  // 封装防抖的保存函数（用 useCallback 缓存，避免每次渲染重建）
+  const debouncedSave = useCallback(
+    debounce((data) => saveToStorage(data), 500), // 延迟500ms执行
+    [],
+  );
+
+  // 替换原有 useEffect，使用防抖保存
   useEffect(() => {
-    const dataToSave = {
-      Chats: Chats,
-      allMessages,
-      activeId,
+    const dataToSave = { Chats, allMessages, activeId };
+    debouncedSave(dataToSave);
+
+    // 组件卸载时清空定时器，避免内存泄漏
+    return () => {
+      if (debouncedSave.cancel) {
+        debouncedSave.cancel(); // 若防抖函数支持取消，可在这里调用
+      }
     };
-    saveToStorage(dataToSave);
-  }, [Chats, allMessages, activeId]);
+  }, [Chats, allMessages, activeId, debouncedSave]);
+
   const handleSendMessage = async (content: string) => {
     if (!content.trim() || isLoading) return;
     const newUserMessage: Message = {
